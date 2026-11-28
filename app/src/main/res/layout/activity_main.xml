@@ -67,6 +67,15 @@
         android:text="Centang aplikasi yang mau dicadangkan:"
         android:textSize="16sp" />
 
+    <EditText
+        android:id="@+id/etCari"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hint="Cari nama aplikasi"
+        android:inputType="text"
+        android:singleLine="true" />
+
     <ListView
         android:id="@+id/listApp"
         android:layout_width="match_parent"

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon BackupAPK: lingkaran merah, panah turun, dan tulisan APK -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Lingkaran merah -->
+    <path
+        android:pathData="M54,22 A22,22 0 1,0 54,66 A22,22 0 1,0 54,22 Z"
+        android:strokeColor="#D32F2F"
+        android:strokeWidth="7" />
+
+    <!-- Panah turun -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51,34 H57 V47 H62 L54,57 L46,47 H51 Z" />
+
+    <!-- Tulisan APK -->
+    <group android:translateX="-2.5">
+        <!-- A -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenodd"
+            android:pathData="M40,84 L44.5,73 H46.5 L51,84 H48.5 L47.6,81.2 H43.4 L42.5,84 Z M44.2,79 H46.8 L45.5,75.2 Z" />
+        <!-- P -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenodd"
+            android:pathData="M53,73 H58 C61,73 62.6,75 62.6,77.4 C62.6,79.9 61,82 58,82 H55.4 V84 H53 Z M55.4,75.2 V79.8 H57.8 C59,79.8 59.8,78.9 59.8,77.5 C59.8,76.1 59,75.2 57.8,75.2 Z" />
+        <!-- K -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M64,73 H66.4 V78.2 L71.2,73 H74 L68.6,79.4 L74.2,84 H71.3 L66.4,80 V84 H64 Z" />
+    </group>
+</vector>

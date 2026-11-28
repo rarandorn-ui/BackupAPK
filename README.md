@@ -8,7 +8,7 @@ Aplikasi untuk menyalin file APK aplikasi yang terpasang di HP ke folder di memo
 
 1. Pilih tujuan: **Memori internal** atau **Kartu SD**, lalu tekan **Pilih folder tujuan** dan pilih foldernya.
 2. Centang aplikasi yang mau dicadangkan.
-3. Tekan **Cadangkan yang dipilih**. Tiap aplikasi disimpan dalam satu folder, berisi semua file APK-nya.
+3. Tekan **Cadangkan yang dipilih**. Aplikasi biasa disimpan sebagai satu file `.apk`. Aplikasi yang terbagi beberapa file APK disimpan sebagai satu file `.apks`, yang bisa dipasang dengan pemasang split APK, misalnya SAI.
 
 ## Cara memasang
 
