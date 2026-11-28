@@ -2,6 +2,8 @@
 
 Aplikasi untuk menyalin file APK aplikasi yang terpasang di HP ke folder di memori internal atau kartu SD.
 
+Dukung pengembang: https://saweria.co/RizkyAhmad9
+
 **Yang dicadangkan:** file APK saja. Data dan pengaturan aplikasi tidak ikut, karena Android tidak mengizinkan aplikasi biasa mengambilnya.
 
 ## Cara pakai

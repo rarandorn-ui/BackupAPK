@@ -1,5 +1,6 @@
 package com.bosmuda.backupapk
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var listApp: ListView
     private lateinit var btnPilihFolder: Button
     private lateinit var btnCadangkan: Button
+    private lateinit var btnDukung: Button
     private lateinit var adapterList: ArrayAdapter<String>
 
     // Semua aplikasi, dan hasil pencarian yang sedang ditampilkan
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
         listApp = findViewById(R.id.listApp)
         btnPilihFolder = findViewById(R.id.btnPilihFolder)
         btnCadangkan = findViewById(R.id.btnCadangkan)
+        btnDukung = findViewById(R.id.btnDukung)
 
         listApp.choiceMode = ListView.CHOICE_MODE_MULTIPLE
         adapterList = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, mutableListOf<String>())
@@ -120,6 +123,13 @@ class MainActivity : ComponentActivity() {
             pilihFolder.launch(folderAktif())
         }
         btnCadangkan.setOnClickListener { cadangkan() }
+        btnDukung.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LINK_DUKUNG)))
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this, "Tidak ada browser untuk membuka link", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         muatDaftarAplikasi()
     }
@@ -297,5 +307,6 @@ class MainActivity : ComponentActivity() {
         private const val PREF = "pengaturan"
         private const val KUNCI_INTERNAL = "folder_internal"
         private const val KUNCI_SD = "folder_sd"
+        private const val LINK_DUKUNG = "https://saweria.co/RizkyAhmad9"
     }
 }
