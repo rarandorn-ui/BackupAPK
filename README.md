@@ -1,4 +1,4 @@
-# BackupAPK (Android)
+# RFile (Android)
 
 Aplikasi untuk menyalin file APK aplikasi yang terpasang di HP ke folder di memori internal atau kartu SD.
 
@@ -14,6 +14,6 @@ Dukung pengembang: https://saweria.co/RizkyAhmad9
 
 ## Cara memasang
 
-Unduh `BackupAPK.apk` dari halaman Releases, lalu pasang. Kalau pernah memasang versi lama, copot dulu.
+Unduh `RFile.apk` dari halaman Releases, lalu pasang. Kalau pernah memasang versi lama, copot dulu.
 
 Aplikasi ini hanya untuk pemakaian pribadi dan tidak dikirim ke Play Store.

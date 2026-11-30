@@ -11,9 +11,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -39,6 +41,13 @@ class MainActivity : ComponentActivity() {
 
     private val main = Handler(Looper.getMainLooper())
 
+    private lateinit var halamanAplikasi: LinearLayout
+    private lateinit var halamanKirim: LinearLayout
+    private lateinit var halamanPengaturan: LinearLayout
+    private lateinit var navAplikasi: Button
+    private lateinit var navKirim: Button
+    private lateinit var navPengaturan: Button
+
     private lateinit var rgTujuan: RadioGroup
     private lateinit var rbInternal: RadioButton
     private lateinit var rbSd: RadioButton
@@ -50,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var btnCadangkan: Button
     private lateinit var btnKirimCepat: Button
     private lateinit var btnTerimaCepat: Button
+    private lateinit var btnKirimFile: Button
     private lateinit var btnBagikan: Button
     private lateinit var btnPilihBerkas: Button
     private lateinit var btnDukung: Button
@@ -70,9 +80,16 @@ class MainActivity : ComponentActivity() {
     private var sedangPilihSd = false
     private var sedangJalan = false
 
+    // Pekerjaan yang menunggu folder tujuan. Dijalankan setelah folder dipilih.
+    private var lanjutSetelahFolder: (() -> Unit)? = null
+
     // Pemilih folder sistem. Bisa dipakai untuk memori internal maupun kartu SD.
     private val pilihFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) return@registerForActivityResult
+        if (uri == null) {
+            // Pemilihan dibatalkan, pekerjaan yang menunggu folder ikut dibatalkan
+            lanjutSetelahFolder = null
+            return@registerForActivityResult
+        }
         try {
             contentResolver.takePersistableUriPermission(
                 uri,
@@ -90,16 +107,33 @@ class MainActivity : ComponentActivity() {
 
         if (sedangPilihSd) folderSd = uri else folderInternal = uri
         tampilkanFolder()
+
+        // Kalau ada pekerjaan yang menunggu folder ini, langsung dilanjutkan
+        val lanjut = lanjutSetelahFolder
+        lanjutSetelahFolder = null
+        lanjut?.invoke()
     }
 
-    // Pemilih berkas untuk "Pilih file APK": satu atau lebih file dari penyimpanan HP
+    // Pemilih berkas untuk "Simpan file dari HP": satu atau lebih berkas apa saja
     private val pilihBerkas = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) tanyaSimpanTerima(uris)
+    }
+
+    // Pemilih berkas untuk "Kirim file lain": satu atau lebih berkas apa saja dari HP
+    private val pilihUntukKirim = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) kirimFileLain(uris)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        halamanAplikasi = findViewById(R.id.halamanAplikasi)
+        halamanKirim = findViewById(R.id.halamanKirim)
+        halamanPengaturan = findViewById(R.id.halamanPengaturan)
+        navAplikasi = findViewById(R.id.navAplikasi)
+        navKirim = findViewById(R.id.navKirim)
+        navPengaturan = findViewById(R.id.navPengaturan)
 
         rgTujuan = findViewById(R.id.rgTujuan)
         rbInternal = findViewById(R.id.rbInternal)
@@ -112,9 +146,15 @@ class MainActivity : ComponentActivity() {
         btnCadangkan = findViewById(R.id.btnCadangkan)
         btnKirimCepat = findViewById(R.id.btnKirimCepat)
         btnTerimaCepat = findViewById(R.id.btnTerimaCepat)
+        btnKirimFile = findViewById(R.id.btnKirimFile)
         btnBagikan = findViewById(R.id.btnBagikan)
         btnPilihBerkas = findViewById(R.id.btnPilihBerkas)
         btnDukung = findViewById(R.id.btnDukung)
+
+        navAplikasi.setOnClickListener { tampilkanHalaman(0) }
+        navKirim.setOnClickListener { tampilkanHalaman(1) }
+        navPengaturan.setOnClickListener { tampilkanHalaman(2) }
+        tampilkanHalaman(0)
 
         listApp.choiceMode = ListView.CHOICE_MODE_MULTIPLE
         adapterList = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, mutableListOf<String>())
@@ -142,6 +182,7 @@ class MainActivity : ComponentActivity() {
         btnCadangkan.setOnClickListener { cadangkan() }
         btnKirimCepat.setOnClickListener { kirimCepat() }
         btnTerimaCepat.setOnClickListener { terimaCepat() }
+        btnKirimFile.setOnClickListener { pilihUntukKirim.launch(arrayOf("*/*")) }
         btnBagikan.setOnClickListener { kirimLewatAplikasiLain() }
         btnPilihBerkas.setOnClickListener { pilihBerkas.launch(arrayOf("*/*")) }
         btnDukung.setOnClickListener {
@@ -154,9 +195,24 @@ class MainActivity : ComponentActivity() {
 
         // Kalau aplikasi ini dibuka lewat menu Bagikan dari aplikasi lain, langsung tawarkan simpan
         val masuk = ambilBerkasDariIntent()
-        if (masuk.isNotEmpty()) main.post { tanyaSimpanTerima(masuk) }
+        if (masuk.isNotEmpty()) {
+            main.post { tanyaSimpanTerima(masuk) }
+        } else if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+            Toast.makeText(this, "Yang dibagikan itu teks. Hanya berkas yang bisa disimpan", Toast.LENGTH_LONG).show()
+        }
+
+        // Pertama kali dibuka: folder tujuan ditanyakan sekali. Setelah itu langsung dipakai.
+        if (masuk.isEmpty() && folderAktif() == null) main.post { tanyaFolderTujuan() }
 
         muatDaftarAplikasi()
+    }
+
+    /** Menampilkan satu halaman saja. Tombol halaman yang aktif dibuat lebih terang. */
+    private fun tampilkanHalaman(nomor: Int) {
+        val halaman = listOf(halamanAplikasi, halamanKirim, halamanPengaturan)
+        val tombol = listOf(navAplikasi, navKirim, navPengaturan)
+        halaman.forEachIndexed { i, v -> v.visibility = if (i == nomor) View.VISIBLE else View.GONE }
+        tombol.forEachIndexed { i, b -> b.alpha = if (i == nomor) 1f else 0.5f }
     }
 
     /** Folder tujuan yang sedang dipilih di pilihan "Simpan ke". */
@@ -164,13 +220,34 @@ class MainActivity : ComponentActivity() {
 
     private fun namaTujuan(): String = if (rbSd.isChecked) "kartu SD" else "memori internal"
 
+    /**
+     * Menanyakan folder tujuan. Ditanyakan sekali saat pertama kali dibuka, dan juga saat folder belum ada
+     * sementara ada pekerjaan yang perlu disimpan. Setelah dipilih, folder itu dipakai terus tanpa ditanya lagi.
+     */
+    private fun tanyaFolderTujuan(lanjut: (() -> Unit)? = null) {
+        lanjutSetelahFolder = lanjut
+        AlertDialog.Builder(this)
+            .setTitle("Pilih folder tujuan")
+            .setMessage(
+                "Pilih folder tempat berkas disimpan di ${namaTujuan()}.\n\n" +
+                    "Pilihan ini cuma ditanyakan sekali. Setelah itu berkas langsung disimpan ke folder yang sama. Bisa diganti nanti di halaman Pengaturan."
+            )
+            .setPositiveButton("Pilih folder") { _, _ ->
+                sedangPilihSd = rbSd.isChecked
+                pilihFolder.launch(folderAktif())
+            }
+            .setNegativeButton("Nanti") { _, _ -> lanjutSetelahFolder = null }
+            .setOnCancelListener { lanjutSetelahFolder = null }
+            .show()
+    }
+
     private fun tampilkanFolder() {
         val uri = folderAktif()
         tvFolder.text = if (uri == null) {
             if (rbSd.isChecked) {
-                "Folder di kartu SD belum dipilih. Di pemilih folder, pilih kartu SD dari menu samping."
+                "Folder di kartu SD belum dipilih. Di halaman Pengaturan, pilih folder tujuan."
             } else {
-                "Folder di memori internal belum dipilih"
+                "Folder di memori internal belum dipilih. Di halaman Pengaturan, pilih folder tujuan."
             }
         } else {
             val nama = try {
@@ -235,7 +312,7 @@ class MainActivity : ComponentActivity() {
 
         val uri = folderAktif()
         if (uri == null) {
-            Toast.makeText(this, "Pilih folder tujuan dulu", Toast.LENGTH_SHORT).show()
+            tanyaFolderTujuan { cadangkan() }
             return
         }
 
@@ -358,7 +435,7 @@ class MainActivity : ComponentActivity() {
 
         val terpilih = daftar.filter { it.paket in dicentang }
         if (terpilih.isEmpty()) {
-            Toast.makeText(this, "Centang aplikasi yang mau dikirim", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Centang aplikasi yang mau dikirim di halaman Aplikasi", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -369,12 +446,22 @@ class MainActivity : ComponentActivity() {
             }
             val ringkasan = "Siap dikirim: ${siap.size} berkas."
             selesai(if (gagal.isEmpty()) ringkasan else ringkasan + "\nGagal:\n" + gagal.joinToString("\n"))
-
-            startActivity(Intent(this, KirimCepatActivity::class.java).apply {
-                putExtra(KirimCepatActivity.EXTRA_MODE, KirimCepatActivity.MODE_KIRIM)
-                putStringArrayListExtra(KirimCepatActivity.EXTRA_JALUR, ArrayList(siap.map { it.absolutePath }))
-            })
+            bukaKirimCepat(siap.map { Uri.fromFile(it) })
         }
+    }
+
+    /** Kirim file lain: berkas apa saja dari HP langsung dikirim, tanpa disalin dulu. */
+    private fun kirimFileLain(uris: List<Uri>) {
+        if (sedangJalan) return
+        bukaKirimCepat(uris)
+    }
+
+    /** Membuka layar Kirim Cepat dengan daftar alamat berkas yang akan dikirim. */
+    private fun bukaKirimCepat(berkas: List<Uri>) {
+        startActivity(Intent(this, KirimCepatActivity::class.java).apply {
+            putExtra(KirimCepatActivity.EXTRA_MODE, KirimCepatActivity.MODE_KIRIM)
+            putStringArrayListExtra(KirimCepatActivity.EXTRA_JALUR, ArrayList(berkas.map { it.toString() }))
+        })
     }
 
     /** Terima Cepat: buka layar penerima. Berkas yang masuk disimpan ke folder tujuan. */
@@ -383,7 +470,7 @@ class MainActivity : ComponentActivity() {
 
         val folder = folderAktif()
         if (folder == null) {
-            Toast.makeText(this, "Pilih folder tujuan dulu", Toast.LENGTH_SHORT).show()
+            tanyaFolderTujuan { terimaCepat() }
             return
         }
 
@@ -399,7 +486,7 @@ class MainActivity : ComponentActivity() {
 
         val terpilih = daftar.filter { it.paket in dicentang }
         if (terpilih.isEmpty()) {
-            Toast.makeText(this, "Centang aplikasi yang mau dikirim", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Centang aplikasi yang mau dikirim di halaman Aplikasi", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -424,7 +511,7 @@ class MainActivity : ComponentActivity() {
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(berkas))
             }
             // ClipData membuat izin baca ikut diteruskan ke aplikasi tujuan
-            clipData = ClipData.newRawUri("Berkas APK", berkas[0]).also { klip ->
+            clipData = ClipData.newRawUri("Berkas", berkas[0]).also { klip ->
                 berkas.drop(1).forEach { klip.addItem(ClipData.Item(it)) }
             }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -459,40 +546,28 @@ class MainActivity : ComponentActivity() {
         return uri.lastPathSegment?.substringAfterLast('/').orEmpty()
     }
 
-    /** Memeriksa berkas yang diterima, lalu minta konfirmasi sebelum disimpan. */
+    /** Mengambil nama tiap berkas, lalu minta konfirmasi sebelum disimpan. Berkas apa saja diterima. */
     private fun tanyaSimpanTerima(uris: List<Uri>) {
         if (sedangJalan) {
             Toast.makeText(this, "Tunggu proses sebelumnya selesai", Toast.LENGTH_SHORT).show()
             return
         }
         if (folderAktif() == null) {
-            Toast.makeText(this, "Pilih folder tujuan dulu", Toast.LENGTH_SHORT).show()
+            tanyaFolderTujuan { tanyaSimpanTerima(uris) }
             return
         }
 
-        val diterima = mutableListOf<Pair<Uri, String>>()
-        var dilewati = 0
-        for (uri in uris) {
-            val nama = namaBerkas(uri)
-            val huruf = nama.lowercase()
-            if (huruf.endsWith(".apk") || huruf.endsWith(".apks")) {
-                diterima.add(uri to nama)
-            } else {
-                dilewati++
-            }
-        }
-        if (diterima.isEmpty()) {
-            Toast.makeText(this, "Berkas itu bukan APK atau APKS", Toast.LENGTH_LONG).show()
-            return
+        val diterima = uris.mapIndexed { i, uri ->
+            uri to namaBerkas(uri).ifBlank { "berkas_${i + 1}" }
         }
 
         val lokasi = namaTujuan()
-        val daftarNama = diterima.joinToString("\n") { "• ${it.second}" }
-        val catatan = if (dilewati > 0) "\n\n$dilewati berkas dilewati karena bukan APK atau APKS." else ""
+        val daftarNama = diterima.take(10).joinToString("\n") { "• ${it.second}" }
+        val sisa = if (diterima.size > 10) "\n...dan ${diterima.size - 10} berkas lain" else ""
 
         AlertDialog.Builder(this)
             .setTitle("Simpan ${diterima.size} berkas?")
-            .setMessage("Berkas akan disalin ke $lokasi:\n$daftarNama$catatan")
+            .setMessage("Berkas akan disalin ke $lokasi:\n$daftarNama$sisa")
             .setPositiveButton("Simpan") { _, _ -> simpanTerima(diterima, lokasi) }
             .setNegativeButton("Batal", null)
             .show()
@@ -521,13 +596,8 @@ class MainActivity : ComponentActivity() {
             berkas.forEachIndexed { i, (sumberBerkas, nama) ->
                 main.post { tvStatus.text = "Menyalin $nama (${i + 1}/${berkas.size}) ke $lokasi..." }
                 try {
-                    val bersih = nama.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                    val mime = if (bersih.lowercase().endsWith(".apks")) {
-                        "application/octet-stream"
-                    } else {
-                        "application/vnd.android.package-archive"
-                    }
-                    val tujuanFile = root.createFile(mime, bersih)
+                    val bersih = BerkasUtil.namaAman(nama)
+                    val tujuanFile = root.createFile(BerkasUtil.mimeDari(bersih), bersih)
                         ?: throw IllegalStateException("tidak bisa membuat file")
                     val masuk = contentResolver.openInputStream(sumberBerkas)
                         ?: throw IllegalStateException("tidak bisa membaca berkas")
@@ -556,6 +626,7 @@ class MainActivity : ComponentActivity() {
         btnCadangkan.isEnabled = !kunci
         btnKirimCepat.isEnabled = !kunci
         btnTerimaCepat.isEnabled = !kunci
+        btnKirimFile.isEnabled = !kunci
         btnBagikan.isEnabled = !kunci
         btnPilihBerkas.isEnabled = !kunci
         btnPilihFolder.isEnabled = !kunci

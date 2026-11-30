@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BackupAPK"
+rootProject.name = "RFile"
 include(":app")
