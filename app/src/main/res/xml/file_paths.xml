@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Folder sementara untuk berkas yang dikirim lewat menu Bagikan -->
+    <cache-path name="kirim" path="kirim/" />
+</paths>

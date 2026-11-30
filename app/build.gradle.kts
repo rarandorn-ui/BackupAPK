@@ -38,4 +38,9 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.2")
     // Untuk memilih folder di kartu SD lewat pemilih folder sistem
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Kirim Cepat: koneksi antar HP di sekitar (butuh Google Play Services)
+    implementation("com.google.android.gms:play-services-nearby:18.7.0")
+    // Kirim Cepat: membuat dan membaca QR code
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
 }
